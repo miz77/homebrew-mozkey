@@ -14,4 +14,3 @@ jobs:
           persist-credentials: false
       - run: ruby -c Casks/mozkey.rb
       - run: brew style Casks/mozkey.rb
-      - run: python3 -m py_compile scripts/update-cask.py

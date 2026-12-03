@@ -1,22 +1,22 @@
-非公式 macOS 向け配布。
+Mozkey 用の非公式 Homebrew tap です。macOS 用の Universal PKG を、Mozkey 本家（`koyasi777/mozkey`）のリリースから直接ダウンロードします。[本家のリリース](https://github.com/koyasi777/mozkey/releases)
+
+Mozkey を開発してくださっている koyasi777 さんとコントリビューターの皆さんに感謝します。
 
 ```sh
-brew install --cask miz77/mozkey/mozkey
+brew install miz77/mozkey/mozkey
 ```
 
+本家の PKG は既存の Mozc と同じ場所にインストールされます。インストールには管理者認証が必要です。インストール後は一度ログアウトして再ログインし、システム設定 > キーボード > テキスト入力で「ひらがな（Mozkey）」を選択してください。
 
-既存の Mozc は置き換わります。インストーラはログイン中ユーザーの Mozc 関連プロセスと
-`llama-server` を名前で終了するため、別用途で使っている場合も影響します。
+## 更新
 
-導入後は再ログインが必要です。その後、システム設定 > キーボード > 入力ソースより Mozkey を追加してください。
 
-更新前に設定・ユーザー辞書・学習データをバックアップし、入力ソースをABCなどへ切り替えてください。
 
 ```sh
 brew update
-brew upgrade --cask miz77/mozkey/mozkey
+brew upgrade mozkey
 ```
 
-過去版ではApple Siliconでインストール、日本語入力、更新、削除・再導入を確認しています。
-各新版の検証結果は [Releaseの説明](https://github.com/miz77/mozkey/releases) を参照してください。
-IntelでのGUI入力と多日間の安定性は未検証です。
+## tap の更新方法
+
+本家が macOS 用 Universal PKG の新版を公開すると、GitHub Actions が PKG の SHA-256 を本家の `SHA256SUMS.txt` と照合し、`Casks/mozkey.rb` の `version` と `sha256` を更新する PR を作成します。メンテナーが差分を確認してマージすると、tap に反映されます。
