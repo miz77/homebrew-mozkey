@@ -30,12 +30,6 @@ cask "mozkey" do
   uninstall pkgutil: "^org\\.mozc\\.pkg\\.JapaneseInput$"
 
   caveats <<~EOS
-    Mozkey 用の非公式 Homebrew tap です。
-    macOS 用 PKG は Mozkey 本家（koyasi777/mozkey）の GitHub Releases から直接ダウンロードします。
-    https://github.com/koyasi777/mozkey/releases/tag/v#{version}
-
-    PKG は Developer ID 未署名・未公証です。既存の Mozc と同じ場所にインストールされ、
-    管理者認証が必要です。
     インストール後はログアウトして再ログインし、システム設定の「キーボード」→
     「テキスト入力」で「ひらがな（Mozkey）」を選択してください。
   EOS
