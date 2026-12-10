@@ -1,6 +1,6 @@
 cask "mozkey" do
-  version "1.2.0"
-  sha256 "6983a9f813f00e434ef6a1f54147fdecf87ee11a85ca2b39bf31a7e613b5f384"
+  version "1.3.0"
+  sha256 "56794c6b9af07f97fcd2d3723dd70fb87fb9c4d609ebb17bddccd17fb139aae4"
 
   url "https://github.com/koyasi777/mozkey/releases/download/v#{version}/Mozkey_v#{version}_macos_universal.pkg"
   name "Mozkey"
