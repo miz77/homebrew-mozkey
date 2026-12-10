@@ -19,4 +19,4 @@ brew upgrade mozkey
 
 ## tap の更新方法
 
-本家が macOS 用 Universal PKG の新版を公開すると、GitHub Actions が PKG の SHA-256 を本家の `SHA256SUMS.txt` と照合し、`Casks/mozkey.rb` の `version` と `sha256` を更新する PR を作成します。メンテナーが差分を確認してマージすると、tap に反映されます。
+本家が macOS 用 Universal PKG の新版を公開すると、GitHub Actions が `brew livecheck` で新版を見つけます。`brew bump-cask-pr` が PKG を取得し、`Casks/mozkey.rb` の `version` と `sha256` を更新してから、GitHub Actions が PR を作成します。メンテナーが差分を確認してマージすると、tap に反映されます。

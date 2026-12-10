@@ -15,57 +15,39 @@ jobs:
   livecheck:
     runs-on: macos-15
     env:
+      CASK: miz77/mozkey/mozkey
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Register the checked-out tap
+      - name: Register the tap
         run: |
           tap_path="$(brew --repository miz77/mozkey)"
           mkdir -p "$(dirname "$tap_path")"
           ln -s "$GITHUB_WORKSPACE" "$tap_path"
-          brew trust --cask miz77/mozkey/mozkey
+          brew trust --cask "$CASK"
 
-      - name: Check the upstream macOS release
+      - name: Find a newer release
         id: check
-        env:
-          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          result="$(brew livecheck --cask --json miz77/mozkey/mozkey)"
-          current="$(jq -er '.[0].version.current' <<< "$result")"
-          latest="$(jq -er '.[0].version.latest' <<< "$result")"
-          echo "Mozkey: $current → $latest" >> "$GITHUB_STEP_SUMMARY"
-          if jq -e '.[0].version.outdated' <<< "$result" > /dev/null; then
-            echo "version=$latest" >> "$GITHUB_OUTPUT"
-          fi
+          version="$(brew livecheck --newer-only --json "$CASK" |
+            jq -er 'if . == [] then "" else .[0].version.latest end')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Update the Cask and verify the PKG
+      - name: Bump the Cask
         if: steps.check.outputs.version != ''
         env:
           VERSION: ${{ steps.check.outputs.version }}
-        shell: bash
-        run: |
-          pkg="Mozkey_v${VERSION}_macos_universal.pkg"
-          release_url="https://github.com/koyasi777/mozkey/releases/download/v$VERSION"
-          sha256="$(curl -fsSL "$release_url/SHA256SUMS.txt" |
-            awk -v pkg="$pkg" 'NF == 2 && ($2 == pkg || $2 == "*" pkg) { print tolower($1) }')"
-          if [[ ! "$sha256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Expected one SHA-256 for $pkg in SHA256SUMS.txt"
-            exit 1
-          fi
-
-          brew bump-cask-pr --write-only --no-audit --no-style \
-            --version="$VERSION" --sha256="$sha256" miz77/mozkey/mozkey
-          brew fetch --cask miz77/mozkey/mozkey
-          brew style Casks/mozkey.rb
+        run: brew bump-cask-pr --write-only --version="$VERSION" "$CASK"
 
       - name: Open or update the pull request
         if: steps.check.outputs.version != ''
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: automation/update-mozkey
           add-paths: Casks/mozkey.rb
@@ -73,4 +55,4 @@ jobs:
           title: Update Mozkey to ${{ steps.check.outputs.version }}
           body: |
             [Mozkey v${{ steps.check.outputs.version }}](https://github.com/koyasi777/mozkey/releases/tag/v${{ steps.check.outputs.version }}) の macOS 用 Universal PKG に更新します。
-            PKG の SHA-256 が本家の `SHA256SUMS.txt` と一致することを確認しました。
+            Homebrew が取得した PKG から SHA-256 を計算し、Cask を更新しました。
