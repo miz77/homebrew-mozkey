@@ -9,18 +9,7 @@ cask "mozkey" do
 
   livecheck do
     url :url
-    regex(/\Av(\d+\.\d+\.\d+)\z/)
-    strategy :github_releases do |releases, regex|
-      releases.filter_map do |release|
-        next if release["draft"] || release["prerelease"]
-
-        version = release["tag_name"][regex, 1]
-        next unless version
-
-        pkg = "Mozkey_v#{version}_macos_universal.pkg"
-        version if release["assets"].any? { |asset| asset["name"] == pkg }
-      end
-    end
+    strategy :github_latest
   end
 
   depends_on macos: :monterey
