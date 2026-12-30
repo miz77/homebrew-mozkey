@@ -10,13 +10,28 @@ brew install miz77/mozkey/mozkey
 
 ## 更新
 
-
-
 ```sh
 brew update
 brew upgrade mozkey
 ```
 
+## Nightly 版
+
+本家 `koyasi777/mozkey` の最新コミットを追従する `mozkey@nightly` も提供しています。ソフトウェア本体には手を加えず、上流の公式手順でパッケージングした macOS 用 Universal PKG を当リポジトリの [GitHub Releases](https://github.com/miz77/homebrew-mozkey/releases) から配布します。
+
+```sh
+brew install miz77/mozkey/mozkey@nightly
+```
+
+安定版 `mozkey` と同じ場所にインストールされるため同時には導入できません。切り替える場合は先に既存の Cask を `brew uninstall` してからインストールしてください。更新手順は安定版と同様です。
+
+```sh
+brew update
+brew upgrade mozkey@nightly
+```
+
 ## tap の更新方法
 
 本家が macOS 用 Universal PKG の新版を公開すると、GitHub Actions が `brew livecheck` で新版を見つけます。`brew bump-cask-pr` が PKG を取得し、`Casks/mozkey.rb` の `version` と `sha256` を更新してから、GitHub Actions が PR を作成します。メンテナーが差分を確認してマージすると、tap に反映されます。
+
+Nightly 版（`Casks/mozkey@nightly.rb`）は、1 日 1 回の GitHub Actions が本家の最新コミットを確認し、未反映のコミットがあれば上流の公式手順で macOS 用 Universal PKG をパッケージングして当リポジトリの GitHub Releases に公開したうえで、`version` と `sha256` を自動更新します。過去の `nightly-*` リリースも削除せずすべて保持します。

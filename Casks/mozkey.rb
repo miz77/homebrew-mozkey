@@ -12,6 +12,7 @@ cask "mozkey" do
     strategy :github_latest
   end
 
+  conflicts_with cask: "miz77/mozkey/mozkey@nightly"
   depends_on macos: :monterey
 
   pkg "Mozkey_v#{version}_macos_universal.pkg"

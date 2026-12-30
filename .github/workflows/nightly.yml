@@ -1,0 +1,158 @@
+name: Update Mozkey Nightly Cask
+
+on:
+  schedule:
+    - cron: "15 18 * * *" # 毎日 03:15 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-mozkey-nightly-cask
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      upstream_sha: ${{ steps.head.outputs.upstream_sha }}
+      version: ${{ steps.head.outputs.version }}
+      tag: ${{ steps.head.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: false
+
+      - name: Find a newer upstream commit
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          commit_json="$(gh api repos/koyasi777/mozkey/commits/HEAD)"
+          sha="$(jq -er '.sha' <<< "$commit_json")"
+          short_sha="${sha:0:7}"
+          date="$(jq -er '.commit.committer.date[:10] | gsub("-"; "")' <<< "$commit_json")"
+          version="${date},${short_sha}"
+          current="$(sed -nE 's/^[[:space:]]*version "([^"]+)"$/\1/p' Casks/mozkey@nightly.rb)"
+          if [[ "$version" != "$current" ]]; then
+            echo "upstream_sha=$sha" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "tag=nightly-${date}-${short_sha}" >> "$GITHUB_OUTPUT"
+          fi
+
+  package:
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: macos-15
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    env:
+      CASK: miz77/mozkey/mozkey@nightly
+      UPSTREAM_SHA: ${{ needs.check.outputs.upstream_sha }}
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - name: Checkout upstream Mozkey
+        uses: actions/checkout@v7
+        with:
+          repository: koyasi777/mozkey
+          ref: ${{ needs.check.outputs.upstream_sha }}
+          path: mozkey
+          submodules: false
+          persist-credentials: false
+
+      - name: Prepare daily dictionary
+        working-directory: mozkey
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+        run: ./tools/dictionary/prepare_daily_dictionary.ps1
+
+      - name: Restore dependency cache
+        uses: actions/cache@v5
+        with:
+          path: mozkey/src/third_party_cache
+          key: mozkey-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mozkey/src/build_tools/update_deps.py') }}
+
+      - name: Install dependencies and build Universal Qt
+        working-directory: mozkey/src
+        run: |
+          python3 build_tools/update_deps.py
+          python3 build_tools/build_qt.py --release --confirm_license --macos_cpus=x86_64,arm64
+
+      - name: Capture Qt source kit
+        working-directory: mozkey
+        run: |
+          base_version="$(python3 -c 'ns = {}; exec(open("src/version.bzl").read(), ns); print(ns["MOZKEY_RELEASE_VERSION"])')"
+          python3 tools/release/capture_qt_source.py capture \
+            --version "$base_version" --target macos_universal \
+            --sha "$UPSTREAM_SHA" --output "$RUNNER_TEMP/release"
+
+      - name: Build and stage Universal Zenz runtime
+        working-directory: mozkey
+        run: |
+          runtime="$RUNNER_TEMP/zenz-runtime"
+          src/mac/installer/zenz_runtime/build_universal_runtime.zsh "$runtime"
+          src/mac/installer/zenz_runtime/stage_runtime_assets.zsh "$runtime"
+
+      # 通常ビルドの PKG にはインストール拒否ガードが入るため MOZKEY_INSTALLABLE=1 を指定する。
+      - name: Build Universal PKG
+        working-directory: mozkey/src
+        run: |
+          bazelisk \
+            --output_user_root="$HOME/.cache/bazel_mozkey_nightly" \
+            build \
+            --config=oss_macos \
+            --config=release_build \
+            --macos_cpus=x86_64,arm64 \
+            --define=macos_zenz_runtime=1 \
+            --define=MOZKEY_INSTALLABLE=1 \
+            //mac:package
+
+      - name: Publish GitHub Release
+        shell: bash
+        run: |
+          pkg_name="Mozkey_nightly_${VERSION/,/_}_macos_universal.pkg"
+          cp mozkey/src/bazel-bin/mac/Mozc.pkg "$RUNNER_TEMP/release/$pkg_name"
+          gh release create "$TAG" "$RUNNER_TEMP"/release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "${{ github.ref_name }}" \
+            --prerelease \
+            --title "Mozkey Nightly ${VERSION%,*} (${VERSION#*,})" \
+            --notes "Upstream commit: https://github.com/koyasi777/mozkey/commit/$UPSTREAM_SHA"
+
+      - name: Checkout tap
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          path: tap
+
+      - name: Register the tap and bump the Cask
+        shell: bash
+        run: |
+          tap_path="$(brew --repository miz77/mozkey)"
+          mkdir -p "$(dirname "$tap_path")"
+          ln -s "$GITHUB_WORKSPACE/tap" "$tap_path"
+          brew trust --cask "$CASK"
+          # Pre-release に対する公式 tap 向け audit エラーを避けるため --no-audit を付ける。
+          brew bump-cask-pr --write-only --no-audit --version="$VERSION" "$CASK"
+
+      - name: Commit and push the Cask
+        working-directory: tap
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/mozkey@nightly.rb
+          git commit -m "Update Mozkey Nightly to $VERSION"
+          git pull --rebase
+          git push

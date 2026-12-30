@@ -9,8 +9,10 @@ jobs:
   check:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # ruby -c は複数ファイルを一度に渡すと先頭以外を検査しないため個別に実行する。
       - run: ruby -c Casks/mozkey.rb
-      - run: brew style Casks/mozkey.rb
+      - run: ruby -c Casks/mozkey@nightly.rb
+      - run: brew style Casks/mozkey.rb Casks/mozkey@nightly.rb
